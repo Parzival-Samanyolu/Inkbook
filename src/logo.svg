@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3f5fe0"/>
+      <stop offset="1" stop-color="#1b2a78"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe07a"/>
+      <stop offset="1" stop-color="#f2b300"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#bg)"/>
+  <!-- open book -->
+  <path d="M512 452 C 440 404, 330 388, 236 404 L 236 726 C 330 710, 440 722, 512 772 Z" fill="#fff"/>
+  <path d="M512 452 C 584 404, 694 388, 788 404 L 788 726 C 694 710, 584 722, 512 772 Z" fill="#e3e9ff"/>
+  <path d="M512 452 L 512 772" stroke="#1b2a78" stroke-width="10" stroke-linecap="round" opacity=".35"/>
+  <!-- answer lines on the pages -->
+  <g stroke="#9fb0ee" stroke-width="16" stroke-linecap="round">
+    <path d="M300 500 L 450 512"/><path d="M300 560 L 450 572"/><path d="M300 620 L 410 628"/>
+    <path d="M574 512 L 724 500"/><path d="M574 572 L 724 560"/>
+  </g>
+  <!-- filled answer bubble -->
+  <circle cx="660" cy="636" r="30" fill="#324dc7"/>
+  <!-- ink drop -->
+  <path d="M512 196 C 512 196, 430 300, 430 350 A 82 82 0 0 0 594 350 C 594 300, 512 196, 512 196 Z" fill="url(#drop)"/>
+  <ellipse cx="486" cy="340" rx="14" ry="24" fill="#fff" opacity=".55"/>
+  <!-- dashed rule -->
+  <g stroke-width="14" stroke-linecap="round">
+    <path d="M262 830 L 322 830" stroke="#ffd447"/><path d="M362 830 L 422 830" stroke="#4fc1a6"/>
+    <path d="M462 830 L 562 830" stroke="#fff"/><path d="M602 830 L 662 830" stroke="#ff7a70"/><path d="M702 830 L 762 830" stroke="#ffd447"/>
+  </g>
+</svg>

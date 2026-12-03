@@ -13,14 +13,29 @@ Inkbook is an independent study tool. It is not made by or affiliated with Colle
 - **Results:** score by section, every question with your answer, the correct answer, time spent, and a review of each question.
 - Progress saves automatically; you can **Save and Exit** and **Resume** later.
 
-## Install on your Mac
+## Install
 
-1. Open the repository on GitHub → **Actions** → **Build Mac app** → the latest run → download **Inkbook-mac** under *Artifacts*.
-2. Unzip it and open the `.dmg` (use the `arm64` one on Apple Silicon Macs, `x64` on Intel Macs). Drag Inkbook to Applications.
-3. The app isn't signed with an Apple developer certificate, so the first time **right-click Inkbook → Open → Open**. If macOS says the app "is damaged", run this once in Terminal:
-   `xattr -cr /Applications/Inkbook.app`
+Download from the repository's **Releases** page (right side of the GitHub page) — the newest release is at the top.
+
+**Mac**
+1. Download the `.dmg`: the one with `arm64` for Apple Silicon (M1/M2/M3/M4), the one without it for Intel Macs.
+2. Open it and drag Inkbook into **Applications**. Keep it there — that's what lets it update itself.
+3. The app isn't signed with an Apple developer certificate, so the first time **right-click Inkbook → Open → Open**. If macOS says the app "is damaged", run this once in Terminal: `xattr -cr /Applications/Inkbook.app`
+
+**Windows**
+1. Download `Inkbook-Setup-…-x64.exe` (or `-arm64.exe` for ARM PCs) and run it.
+2. The installer isn't signed, so Windows may show "Windows protected your PC". Select **More info → Run anyway**.
 
 Or run it from source: install Node.js 22, then `npm install` and `npm start`.
+
+## Updates
+
+Inkbook checks for a new version when it starts and every few hours. When one is downloaded, a banner on the home screen offers **Restart and Update** — it never interrupts a test, and your tests and results are kept. You can also check in **Settings → Check for Updates**.
+
+How new versions are made: every push to `main` runs the **Build apps** workflow, which builds the Mac and Windows apps and publishes them as a release numbered `v1.0.<run number>`. Pushes to other branches only build (download them from the workflow run page) and are not sent to installed apps.
+
+- Windows updates download in the background and install on restart.
+- On Mac the app isn't Apple-signed, so the standard updater can't be used; Inkbook downloads the new version itself and swaps it in on restart. This works when Inkbook is in the Applications folder.
 
 ## Desmos
 

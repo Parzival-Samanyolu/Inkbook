@@ -7,4 +7,11 @@ contextBridge.exposeInMainWorld('inkbookNative', {
   getBin: k => ipcRenderer.invoke('bin:get', k),
   setBin: (k, b) => ipcRenderer.invoke('bin:set', k, b),
   openPdfs: () => ipcRenderer.invoke('dialog:openPdfs'),
+  version: () => ipcRenderer.invoke('app:version'),
+  update: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onState: cb => ipcRenderer.on('update:state', (_e, s) => cb(s)),
+  },
 });

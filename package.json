@@ -6,7 +6,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --mac"
+    "dist": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
   },
   "license": "MIT",
   "build": {
@@ -15,12 +16,14 @@
     "files": [
       "main.js",
       "preload.js",
+      "updater.js",
       "src/**/*",
       "node_modules/pdfjs-dist/build/pdf.mjs",
       "node_modules/pdfjs-dist/build/pdf.worker.mjs",
       "node_modules/pdfjs-dist/cmaps/**/*",
       "node_modules/pdfjs-dist/standard_fonts/**/*",
-      "node_modules/pdfjs-dist/package.json"
+      "node_modules/pdfjs-dist/package.json",
+      "build/icon.png"
     ],
     "mac": {
       "category": "public.app-category.education",
@@ -31,12 +34,50 @@
             "arm64",
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ],
-      "identity": "-"
-    }
+      "identity": "-",
+      "icon": "build/icon.png"
+    },
+    "icon": "build/icon.png",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Inkbook",
+      "artifactName": "Inkbook-Setup-${version}-${arch}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Parzival-Samanyolu",
+        "repo": "Inkbook",
+        "releaseType": "draft"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "pdfjs-dist": "^5.4.0"
   },
   "devDependencies": {

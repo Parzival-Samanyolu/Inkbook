@@ -14,6 +14,22 @@ const fmtTime = s => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${S
 let settings = { name: '', desmosKey: '', zoom: 'M' };
 let current = null; // running Exam
 
+// ---------- updates ----------
+const upd = window.inkbookNative?.update;
+let updState = null;
+function renderUpdate() {
+  const box = document.getElementById('upd-banner');
+  if (!box) return;
+  const u = updState;
+  if (!u || !['available', 'downloading', 'ready'].includes(u.status)) { box.innerHTML = ''; return; }
+  if (u.status === 'downloading') box.innerHTML = `<div class="banner info">Downloading Inkbook ${esc(u.version)}… ${Math.round((u.progress || 0) * 100)}%</div>`;
+  else if (u.status === 'ready') {
+    box.innerHTML = `<div class="banner info" style="display:flex;align-items:center;gap:14px"><span style="flex:1"><b>Inkbook ${esc(u.version)} is ready.</b> Restart to update. Your tests and results stay as they are.</span><button class="btn small">Restart and Update</button></div>`;
+    box.querySelector('button').onclick = () => upd.install();
+  } else box.innerHTML = `<div class="banner warn"><b>Inkbook ${esc(u.version)} is available.</b> ${esc(u.note || '')} ${u.url ? `<a href="${esc(u.url)}" target="_blank">Open the download page</a>` : ''}</div>`;
+}
+if (upd) { upd.onState(st => { updState = st; renderUpdate(); }); upd.get().then(st => { updState = st; renderUpdate(); }); }
+
 // ---------- data ----------
 async function listTests() { return (await Promise.all((await store.list('tests/')).map(k => store.get(k)))).filter(Boolean).sort((a, b) => b.createdAt - a.createdAt); }
 async function listAttempts() { return (await Promise.all((await store.list('attempts/')).map(k => store.get(k)))).filter(Boolean).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
@@ -33,7 +49,7 @@ function modal(title, html, buttons = [{ label: 'Close', primary: true, value: t
     back.querySelector('input')?.focus();
   });
 }
-const topbar = (extra = '') => `<div class="topbar"><div class="brand"><span class="logo">i</span>Inkbook</div><span class="spacer"></span>${extra}</div>`;
+const topbar = (extra = '') => `<div class="topbar"><div class="brand"><img class="logo" src="logo.svg" alt="">Inkbook</div><span class="spacer"></span>${extra}</div>`;
 
 // ---------- home ----------
 async function home() {
@@ -42,6 +58,7 @@ async function home() {
   app.innerHTML = '';
   const el = h(`<div style="height:100%;display:flex;flex-direction:column">${topbar('<button class="linkish" data-a="settings">Settings</button>')}
     <div class="page" style="flex:1;width:100%">
+      <div id="upd-banner"></div>
       <h1>Welcome${settings.name ? ', ' + esc(settings.name.split(' ')[0]) : ''}</h1>
       <p class="sub">Add a practice test PDF and take it in a Bluebook-style testing screen with the Desmos calculator.</p>
       <h2>Your Practice Tests</h2><div class="cards"></div>
@@ -49,6 +66,7 @@ async function home() {
     </div></div>`);
   app.appendChild(el);
   el.querySelector('[data-a=settings]').onclick = settingsDialog;
+  renderUpdate();
   const cards = el.querySelector('.cards');
   const add = h(`<div class="card add"><div class="plus">+</div><div>Add PDF practice test</div><div class="meta" style="font-weight:400">or drag PDFs onto this window</div></div>`);
   add.onclick = async () => importFiles(await pickPdfs());
@@ -90,11 +108,19 @@ async function home() {
 }
 
 async function settingsDialog() {
+  const ver = upd ? await window.inkbookNative.version() : '';
+  setTimeout(() => {
+    const b = document.getElementById('upd-check'); if (!b) return;
+    const msg = document.getElementById('upd-msg');
+    const say = st => { msg.textContent = { checking: 'Checking…', none: 'You have the latest version.', downloading: 'Downloading the update…', ready: `Version ${st.version} is ready. Close Settings and select Restart and Update.`, available: `Version ${st.version} is available.`, error: `Couldn't check: ${st.error}`, dev: st.note }[st.status] || ''; };
+    b.onclick = async () => { b.disabled = true; say({ status: 'checking' }); say(await upd.check()); b.disabled = false; };
+  });
   const v = await modal('Settings', `
     <label class="field">Your name (shown at the bottom of the test screen)<input type="text" id="s-name" value="${esc(settings.name)}"></label>
     <label class="field">Question size<select id="s-zoom">${['S', 'M', 'L'].map(z => `<option value="${z}" ${settings.zoom === z ? 'selected' : ''}>${{ S: 'Small', M: 'Medium', L: 'Large' }[z]}</option>`).join('')}</select></label>
     <label class="field">Desmos API key (optional)<input type="text" id="s-key" value="${esc(settings.desmosKey)}" placeholder="Leave blank to use Desmos' public demo key"></label>
-    <p class="sub" style="font-size:13px">The calculator is the Desmos graphing calculator, loaded from desmos.com, so it needs an internet connection.</p>`,
+    <p class="sub" style="font-size:13px">The calculator is the Desmos graphing calculator, loaded from desmos.com, so it needs an internet connection.</p>
+    ${upd ? `<div style="border-top:1px solid #e3e5ea;margin-top:16px;padding-top:14px;display:flex;align-items:center;gap:12px"><span style="flex:1">Inkbook version <b>${esc(ver)}</b><br><span class="sub" id="upd-msg" style="font-size:13px"></span></span><button class="btn small secondary" id="upd-check">Check for Updates</button></div>` : ''}`,
     [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: b => ({ name: b.querySelector('#s-name').value.trim(), zoom: b.querySelector('#s-zoom').value, desmosKey: b.querySelector('#s-key').value.trim() }) }]);
   if (!v) return;
   settings = { ...settings, ...v }; await store.set('settings', settings); home();

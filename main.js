@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const updater = require('./updater');
 
 const dataDir = () => path.join(app.getPath('userData'), 'library');
 // Keys look like "tests/abc123" — keep them to safe characters so they can't escape dataDir.
@@ -52,11 +53,13 @@ ipcMain.handle('dialog:openPdfs', async (e) => {
   return r.filePaths.map(f => ({ name: path.basename(f), data: fs.readFileSync(f) }));
 });
 ipcMain.handle('app:quit', () => app.quit());
+ipcMain.handle('app:version', () => app.getVersion());
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 700,
-    title: 'Inkbook', backgroundColor: '#ffffff',
+    title: 'Inkbook', backgroundColor: '#ffffff', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
@@ -78,6 +81,7 @@ Menu.setApplicationMenu(Menu.buildFromTemplate([
 
 app.whenReady().then(() => {
   createWindow();
+  updater.init(ipcMain);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (!isMac) app.quit(); });

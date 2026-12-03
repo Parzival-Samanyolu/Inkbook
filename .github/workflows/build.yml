@@ -1,0 +1,74 @@
+name: Build apps
+# Every push to main becomes a release (v1.0.<run number>) that installed apps update to.
+# Pushes to other branches only build, so you can download and try them from the run page.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - id: v
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"; echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"; echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+  draft:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "v${{ needs.version.outputs.version }}" --draft --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Inkbook ${{ needs.version.outputs.version }}" --notes "Download **Inkbook-Setup-…-x64.exe** for Windows, or the **.dmg** for Mac (arm64 = Apple Silicon, no suffix = Intel). Installed copies of Inkbook update themselves."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  build:
+    needs: [version, draft]
+    if: always() && needs.version.result == 'success' && needs.draft.result != 'failure'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+            files: |
+              dist/*.dmg
+              dist/*.zip
+            name: Inkbook-mac
+          - os: windows-latest
+            target: --win
+            files: dist/*.exe
+            name: Inkbook-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version
+      - run: npx electron-builder ${{ matrix.target }} --publish ${{ needs.version.outputs.release == 'true' && 'always' || 'never' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.files }}
+  publish:
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "v${{ needs.version.outputs.version }}" --draft=false --latest --repo "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
