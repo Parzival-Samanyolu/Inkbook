@@ -127,7 +127,7 @@ table.results tr.click:hover td { background: #f6f8fe; cursor: pointer; }
 .divider { width: 6px; background: #d0d4dd; position: relative; cursor: col-resize; flex: none; }
 .divider .grip { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 22px; height: 40px; background: #fff; border: 1px solid #9aa0ab; border-radius: 6px; display: grid; place-items: center; font-size: 12px; color: #555; }
 .single { flex: 1; overflow: auto; padding: 28px 24px; }
-.single .col { max-width: 760px; margin: 0 auto; }
+.single .col { max-width: 980px; margin: 0 auto; }
 
 .q-bar { display: flex; align-items: center; gap: 14px; background: #f0f0f0; border-bottom: 2px dashed #9a9a9a; height: 40px; padding-right: 10px; margin-bottom: 18px; }
 .q-num { background: #000; color: #fff; font-weight: 700; height: 40px; min-width: 40px; display: grid; place-items: center; font-size: 18px; padding: 0 10px; }

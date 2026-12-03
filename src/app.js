@@ -237,7 +237,7 @@ async function preview(test, q, pages) {
     box.appendChild(c);
   };
   if (smart && q.type === 'mc' && q.choices) { await add(q.stem, q.masks, 'Question'); for (let k = 0; k < 4; k++) await add(q.choices[k], q.masks, 'Choice ' + 'ABCD'[k]); }
-  else await add(q.segments, smart ? q.masks : [], null);
+  else await add(q.segments, smart ? q.masks : (q.hide || []), null);
   await modal('Preview', '', undefined, 'review-q').catch(() => {});
 }
 
@@ -376,7 +376,7 @@ async function results(test, a) {
 async function reviewQuestion(test, q, s, qi, pages) {
   const smart = test.display !== 'whole' && !q.pageMode;
   const box = h('<div></div>');
-  const img = async segs => { const c = await pages.crop(q.file, segs, smart ? q.masks : []); c.style.width = (c.width / RENDER_SCALE * 1.3) + 'px'; c.style.maxWidth = '100%'; c.style.display = 'block'; return c; };
+  const img = async segs => { const c = await pages.crop(q.file, segs, smart ? q.masks : (q.hide || [])); c.style.width = (c.width / RENDER_SCALE * 1.3) + 'px'; c.style.maxWidth = '100%'; c.style.display = 'block'; return c; };
   if (smart && q.type === 'mc' && q.choices) {
     box.appendChild(await img(q.stem));
     const ch = h('<div class="choices" style="margin-top:14px"></div>');

@@ -47,6 +47,14 @@ function itemsToLines(items, viewport) {
   return lines.filter(l => l.text);
 }
 
+export function singleColumn(pg) {
+  for (const l of pg.lines) l.col = 0;
+  const body = pg.lines.filter(l => !l.furniture);
+  pg.gutter = null;
+  pg.cols = [body.length ? { x0: Math.max(0, Math.min(...body.map(l => l.x0)) - 8), x1: Math.min(pg.W, Math.max(...body.map(l => l.x1)) + 8) } : null, null];
+  pg.lines.sort((a, b) => a.top - b.top || a.x0 - b.x0);
+}
+
 function layoutPage(lines, W, H) {
   for (const l of lines) l.furniture = (l.top < H * 0.07 || l.bottom > H * 0.93) && l.text.length < 90 || FURNITURE_RE.test(l.text) && l.text.length < 60;
   const body = lines.filter(l => !l.furniture);
@@ -61,7 +69,16 @@ function layoutPage(lines, W, H) {
       const score = cross * 1000 + Math.abs(g - W / 2);
       if (!best || score < best.score) best = { g, cross, score };
     }
-    if (best && best.cross <= body.length * 0.08) gutter = best.g;
+    if (best && best.cross <= body.length * 0.08) {
+      // Real columns: both sides hold some of the lines, and right-side lines share a left edge...
+      const right = body.filter(l => l.x0 >= best.g), left = body.length - right.length;
+      const edge = Math.min(...right.map(l => l.x0));
+      const aligned = right.filter(l => l.x0 - edge < 8).length;
+      // ...and the right column runs down a good part of the page (table cells only fill a thin strip).
+      const span = ls => ls.length ? Math.max(...ls.map(l => l.bottom)) - Math.min(...ls.map(l => l.top)) : 0;
+      const tall = span(right) >= span(body) * 0.3;
+      if (right.length >= body.length * 0.12 && left >= body.length * 0.12 && aligned >= right.length * 0.5 && tall) gutter = best.g;
+    }
   }
   for (const l of lines) l.col = gutter != null && l.x0 >= gutter ? 1 : 0;
   const cols = [0, 1].map(c => {
@@ -94,9 +111,14 @@ export async function readLayout(data) {
 
 // ---------- helpers ----------
 function labelMask(line, labelLen) {
-  const it = line.items[0];
-  const frac = Math.min(1, (labelLen + 0.45) / Math.max(1, it.str.length));
-  return { page: line.page, x0: it.x0 - 1, x1: it.x0 + (it.x1 - it.x0) * frac + 1, y0: line.top - 1, y1: line.bottom + 1 };
+  // walk text items until labelLen visible characters are covered (labels can be split, e.g. "D" + ".")
+  let left = labelLen, x1 = line.items[0].x0;
+  for (const it of line.items) {
+    const n = it.str.replace(/\s/g, '').length || 1;
+    if (left >= n) { x1 = it.x1; left -= n; if (left <= 0) break; continue; }
+    x1 = it.x0 + (it.x1 - it.x0) * Math.min(1, (left + 0.45) / n); left = 0; break;
+  }
+  return { page: line.page, x0: line.items[0].x0 - 1, x1: x1 + 1.5, y0: line.top - 1, y1: line.bottom + 1 };
 }
 const leftEdge = (pg, l) => (pg.cols[l.col]?.x0 ?? 0) + 8;
 
@@ -154,6 +176,18 @@ function buildQuestion(flat, pages, s, e, opts = {}) {
   const from = opts.contentFrom ?? s;
   const whole = segmentsFor(flat, pages, from, e, startLine.top - 3, qEnd);
   const q = { segments: whole, masks, type: 'spr', stem: whole, choices: null };
+  // typical text size, so the app can show every PDF at about the same text size
+  const sizes = flat.slice(from, e).filter(l => !l.furniture).map(l => l.fh).sort((a, b) => a - b);
+  if (sizes.length) q.fs = Math.round(sizes[Math.floor(sizes.length / 2)] * 10) / 10;
+  // where the question starts: math drawn above the first text line (e.g. a fraction) must not be cut
+  for (let j = from - 1; j >= 0; j--) {
+    const pj = flat[j]; if (pj.furniture) continue;
+    if (pj.page === startLine.page && pj.col === startLine.col) {
+      const col = pages[pj.page - 1].cols[pj.col] || { x0: 0, x1: pages[pj.page - 1].W };
+      (q.cuts ??= []).push({ n: -1, page: pj.page, x0: col.x0, x1: col.x1, lo: pj.base + pj.fh * 0.25, hi: startLine.base });
+    }
+    break;
+  }
   const ch = findChoices(flat, from, e);
   if (ch) {
     q.type = 'mc';
@@ -167,6 +201,11 @@ function buildQuestion(flat, pages, s, e, opts = {}) {
         if (pj.furniture) continue;
         if (pj.page !== l.page || pj.col !== l.col) break;
         if (pj.x0 <= l.x0 + 3 || (n > 0 && j === ch[n - 1].k)) { prev = pj; break; }
+      }
+      const sideBySide = lines.slice(0, n).some(o => o.page === l.page && o.col === l.col && Math.abs(o.base - l.base) < l.fh * 0.5);
+      if (prev && !sideBySide) {
+        const col = pages[l.page - 1].cols[l.col] || { x0: 0, x1: pages[l.page - 1].W };
+        (q.cuts ??= []).push({ n, page: l.page, x0: col.x0, x1: col.x1, lo: prev.base, hi: l.base });
       }
       return prev ? Math.max(prev.bottom, (prev.bottom + l.top) / 2 - 1) : l.top - 3;
     });
@@ -237,8 +276,59 @@ function minutesFor(section, n) {
   return n === 22 ? 35 : Math.max(1, Math.round(n * 35 / 22));
 }
 
+// The cut between two answer choices (or the stem and choice A) was first placed halfway between their text lines.
+// Math is often drawn as graphics that reach past the text, so move each cut to the middle of the widest band
+// of empty pixels between the two lines.
+async function refineCuts(doc, modules) {
+  const S = 2;
+  let cached = null;
+  const pageImg = async n => {
+    if (cached?.n === n) return cached;
+    const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: S });
+    const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    return (cached = { n, ctx, w: c.width });
+  };
+  for (const m of modules) for (const q of m.questions) {
+    if (!q.cuts) continue;
+    for (const cut of q.cuts) {
+      const { ctx, w } = await pageImg(cut.page);
+      const x0 = Math.max(0, Math.floor(cut.x0 * S)), x1 = Math.min(w, Math.ceil(cut.x1 * S));
+      const y0 = Math.floor(cut.lo * S), y1 = Math.ceil(cut.hi * S);
+      if (y1 - y0 < 4 || x1 <= x0) continue;
+      const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      const rw = x1 - x0;
+      let best = null, run = 0;
+      for (let y = 0; y < y1 - y0; y++) {
+        let ink = false;
+        for (let x = 0; x < rw; x++) { const i = (y * rw + x) * 4; if (data[i] < 230 || data[i + 1] < 230 || data[i + 2] < 230) { ink = true; break; } }
+        run = ink ? 0 : run + 1;
+        if (run && (!best || run > best.len)) best = { len: run, end: y };
+      }
+      if (!best || best.len < 2) continue;
+      const y = (y0 + best.end - best.len / 2) / S;
+      if (cut.n === -1) {
+        for (const segs of [q.segments, q.stem]) if (segs[0]?.page === cut.page && y < segs[0].y0) segs[0].y0 = y;
+        continue;
+      }
+      if (!q.choices) continue;
+      const cur = q.choices[cut.n][0];
+      if (cur.page !== cut.page) continue;
+      cur.y0 = y;
+      if (cut.n === 0) { const last = q.stem.at(-1); if (last?.page === cut.page) last.y1 = y; }
+      else { const prev = q.choices[cut.n - 1][0]; if (prev.page === cut.page && prev.y1 <= cur.y0 + 40) prev.y1 = y; }
+    }
+    delete q.cuts;
+  }
+}
+
 export async function parsePdf(data, fileIndex = 0) {
-  const { pages } = await readLayout(data);
+  const { doc, pages } = await readLayout(data);
+  // Question-bank exports are one column; their header tables must not be mistaken for columns.
+  if (pages.some(p => p.lines.some(l => /^Question ID\b/i.test(l.text)))) pages.forEach(singleColumn);
   const flat = pages.flatMap(p => p.lines);
   const totalText = flat.length;
   // where do answer pages start?
@@ -257,6 +347,7 @@ export async function parsePdf(data, fileIndex = 0) {
   if (!isBank) applyKey(modules, keyGroups);
 
   if (!modules.length) modules = pageMode(pages, totalText);
+  else await refineCuts(doc, modules);
   for (const m of modules) {
     m.section ??= 'math';
     m.minutes = minutesFor(m.section, m.questions.length);
@@ -337,11 +428,12 @@ function parseBank(flat, pages) {
   const qs = [];
   starts.forEach((s, k) => {
     const e = starts[k + 1] ?? flat.length;
-    let content = -1, end = e, ansLine = -1, rat = -1;
+    let content = -1, end = e, ansLine = -1, rat = -1; const hide = [];
     const meta = flat.slice(s, Math.min(e, s + 12)).map(l => l.text).join(' ');
     for (let j = s + 1; j < e; j++) {
       const t = flat[j].text;
-      if (content < 0 && /^ID:\s*\S+\s*$/i.test(t)) { content = j + 1; continue; }
+      if (content < 0 && (/^ID:\s*\S+\s*$/i.test(t) || /^Question$/i.test(t))) { content = j + 1; continue; }
+      if (content >= 0 && /^Answer$/i.test(t)) { hide.push({ page: flat[j].page, x0: flat[j].x0 - 2, x1: flat[j].x1 + 2, y0: flat[j].top - 2, y1: flat[j].bottom + 2 }); continue; }
       if (content >= 0 && end === e && (/^ID:\s*\S+\s+Answer/i.test(t) || /^Correct Answer:/i.test(t))) end = j;
       if (/Correct Answer:\s*(.+)/i.test(t) && ansLine < 0) ansLine = j;
       if (rat < 0 && /^Rationale\b/i.test(t)) rat = j + 1;
@@ -349,6 +441,7 @@ function parseBank(flat, pages) {
     if (content < 0) content = s + 1;
     if (content >= end) return;
     const q = buildQuestion(flat, pages, content, end, { nextIdx: end });
+    if (hide.length) { q.hide = hide; q.masks.push(...hide); }
     if (ansLine >= 0) {
       let a = /Correct Answer:\s*(.*)$/i.exec(flat[ansLine].text)[1].trim();
       if (!a && flat[ansLine + 1]) a = flat[ansLine + 1].text.trim();

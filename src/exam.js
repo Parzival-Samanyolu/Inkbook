@@ -298,7 +298,10 @@ export class Exam {
 
   async img(q, segs, masks) {
     const c = await this.pages.crop(q.file, segs, masks);
-    const w = (c.width / RENDER_SCALE) * this.zoom;
+    // Show text at about Bluebook's size whatever the PDF's font size; older tests fall back to a fixed zoom.
+    const mult = { S: 0.88, M: 1, L: 1.15 }[this.settings.zoom || 'M'];
+    const zoom = q.fs ? Math.min(2.6, Math.max(1.1, 17 * mult / q.fs)) : this.zoom;
+    const w = (c.width / RENDER_SCALE) * zoom;
     const wrap = h('<div class="qimg-wrap"></div>');
     wrap.style.width = w + 'px';
     if (c.dataset.empty) wrap.style.display = 'none';
@@ -312,7 +315,7 @@ export class Exam {
     const q = this.q(), m = this.mod(), s = this.st(q);
     const smart = this.smart(q);
     const stemSegs = smart ? q.stem : q.segments;
-    const masks = smart ? q.masks : [];
+    const masks = smart ? q.masks : (q.hide || []);
     const stem = await this.img(q, stemSegs, masks);
     let choiceImgs = null;
     if (q.type === 'mc' && smart && q.choices) choiceImgs = await Promise.all(q.choices.map(c => this.img(q, c, q.masks)));
@@ -364,7 +367,7 @@ export class Exam {
     this.body.querySelectorAll(':scope > :not(.calc):not(.line-reader)').forEach(n => n.remove());
     let layout;
     if (q.type === 'spr') {
-      layout = this.split(h(`<div class="spr-dir">${SPR_DIRECTIONS}</div>`), [bar, stemBox, answerArea]);
+      layout = this.split(h(`<div class="spr-dir">${SPR_DIRECTIONS}</div>`), [bar, stemBox, answerArea], 34);
     } else if (m.section === 'rw') {
       layout = this.split(stemBox, [bar, answerArea]);
     } else {
@@ -393,12 +396,13 @@ export class Exam {
     }
   }
 
-  split(left, rightNodes) {
+  split(left, rightNodes, defaultPct) {
     const wrap = h('<div class="split"><div class="pane left"></div><div class="divider"><div class="grip">⟷</div></div><div class="pane right"></div></div>');
     wrap.querySelector('.left').append(left);
     wrap.querySelector('.right').append(...rightNodes);
     const L = wrap.querySelector('.left'), R = wrap.querySelector('.right');
-    if (this.splitPct) { L.style.flex = `0 0 ${this.splitPct}%`; R.style.flex = '1 1 0'; }
+    const pct = this.splitPct || defaultPct;
+    if (pct) { L.style.flex = `0 0 ${pct}%`; R.style.flex = '1 1 0'; }
     const div = wrap.querySelector('.divider');
     div.addEventListener('pointerdown', e => {
       div.setPointerCapture(e.pointerId);
