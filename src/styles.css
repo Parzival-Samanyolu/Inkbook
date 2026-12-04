@@ -243,11 +243,4 @@ table.results tr.click:hover td { background: #f6f8fe; cursor: pointer; }
 .ex-body.calc-open > .split, .ex-body.calc-open > .single, .ex-body.calc-open > .review-page { margin-left: calc(var(--calcw, 460px) + 24px); }
 .dir-btn .car, .qnav-btn .car { vertical-align: middle; }
 
-/* grid-in directions folded into a thin tab */
-.spr-folded { flex: 1; display: flex; min-width: 0; }
-.spr-rail { flex: none; width: 36px; border: 0; border-right: 1px solid #d0d4dd; background: #f3f5fa; display: flex; align-items: center; justify-content: center; padding: 0; }
-.spr-rail span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 14px; letter-spacing: .3px; color: var(--blue); }
-.spr-rail:hover { background: #e8ecfd; }
-.spr-hide { background: none; border: 0; color: var(--blue); font-weight: 700; padding: 0 0 10px; }
-.ex-body.calc-open > .spr-folded { margin-left: calc(var(--calcw, 460px) + 24px); }
 .calc { max-height: 100%; }

@@ -19,7 +19,7 @@ const DIRECTIONS = {
   rw: `<p>This module measures reading and writing skills. Each question comes with one or more short passages, which may include a table or graph.</p>
 <p>Read each passage and its question carefully, then choose the one best answer based on the passage(s). Every question in this module is multiple-choice with four answer choices.</p>`,
   math: `<p>This module measures math skills. You may use the calculator (top right) on every question.</p>
-<p>For multiple-choice questions, choose the one best answer. For questions without answer choices, type your answer in the box; see the instructions next to the question.</p>
+<p>For multiple-choice questions, choose the one best answer. For questions without answer choices, type your answer in the box, following the rules below.</p>
 <p>Unless a question says otherwise, figures are drawn to scale and lie in a plane, all variables and expressions stand for real numbers, and the domain of any function f is every real number x for which f(x) is a real number.</p>`,
 };
 const SPR_DIRECTIONS = `<h3>Student-produced response directions</h3>
@@ -164,7 +164,7 @@ export class Exam {
     const show = force ?? !d;
     if (!show) { d?.remove(); btn.classList.remove('open'); return; }
     if (d) return;
-    d = h(`<div class="directions"><div>${DIRECTIONS[this.mod().section]}</div><div class="foot"><button class="btn">Close</button></div></div>`);
+    d = h(`<div class="directions"><div>${DIRECTIONS[this.mod().section]}${this.mod().section === 'math' ? `<div class="spr-dir">${SPR_DIRECTIONS}</div>` : ''}</div><div class="foot"><button class="btn">Close</button></div></div>`);
     d.querySelector('button').onclick = () => this.toggleDirections(false);
     this.el.querySelector('.ex-head').after(d);
     btn.classList.add('open');
@@ -370,16 +370,9 @@ export class Exam {
     this.body.querySelectorAll(':scope > :not(.calc):not(.line-reader)').forEach(n => n.remove());
     let layout;
     if (q.type === 'spr') {
-      // The answer-entry directions fold away to a thin tab so the question gets the room.
-      if (this.sprDirOpen) {
-        const dir = h(`<div class="spr-dir"><button class="spr-hide">‹ Hide directions</button>${SPR_DIRECTIONS}</div>`);
-        dir.querySelector('.spr-hide').onclick = () => { this.sprDirOpen = false; this.renderQuestion(); };
-        layout = this.split(dir, [bar, stemBox, answerArea], 30);
-      } else {
-        layout = h('<div class="spr-folded"><button class="spr-rail" title="Show the directions for entering your answer"><span>Directions</span></button><div class="single"><div class="col"></div></div></div>');
-        layout.querySelector('.col').append(bar, stemBox, answerArea);
-        layout.querySelector('.spr-rail').onclick = () => { this.sprDirOpen = true; this.renderQuestion(); };
-      }
+      // No directions pane: the question gets the whole width. The answer-entry rules are in the Directions menu.
+      layout = h('<div class="single"><div class="col"></div></div>');
+      layout.querySelector('.col').append(bar, stemBox, answerArea);
     } else if (m.section === 'rw') {
       layout = this.split(stemBox, [bar, answerArea]);
     } else {
