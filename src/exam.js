@@ -129,8 +129,11 @@ export class Exam {
     el.querySelector('[data-tool=more]').onclick = e => { e.stopPropagation(); this.toggleMore(); };
     const calcBtn = el.querySelector('[data-tool=calc]');
     if (calcBtn) {
-      this.calc = new CalcPanel(this.body, { apiKey: this.settings.desmosKey, state: this.a.calcState?.[this.a.pos.mi], onState: s => { (this.a.calcState ??= {})[this.a.pos.mi] = s; } });
+      // Like Bluebook, the calculator keeps your work for the whole Math section, across modules.
+      const key = 'section' + this.sectionNo();
+      this.calc = new CalcPanel(this.body, { apiKey: this.settings.desmosKey, state: this.a.calcState?.[key], onState: st => { (this.a.calcState ??= {})[key] = st; this.persist(); } });
       this.calc.onToggle = on => { calcBtn.classList.toggle('on', on); this.body.classList.toggle('calc-open', on && this.calc.docked); };
+      this.calc.onDockChange = docked => this.body.classList.toggle('calc-open', docked && this.calc.open);
       calcBtn.onclick = () => this.calc.toggle();
     }
     const annBtn = el.querySelector('[data-tool=annot]');
@@ -367,7 +370,16 @@ export class Exam {
     this.body.querySelectorAll(':scope > :not(.calc):not(.line-reader)').forEach(n => n.remove());
     let layout;
     if (q.type === 'spr') {
-      layout = this.split(h(`<div class="spr-dir">${SPR_DIRECTIONS}</div>`), [bar, stemBox, answerArea], 34);
+      // The answer-entry directions fold away to a thin tab so the question gets the room.
+      if (this.sprDirOpen) {
+        const dir = h(`<div class="spr-dir"><button class="spr-hide">‹ Hide directions</button>${SPR_DIRECTIONS}</div>`);
+        dir.querySelector('.spr-hide').onclick = () => { this.sprDirOpen = false; this.renderQuestion(); };
+        layout = this.split(dir, [bar, stemBox, answerArea], 30);
+      } else {
+        layout = h('<div class="spr-folded"><button class="spr-rail" title="Show the directions for entering your answer"><span>Directions</span></button><div class="single"><div class="col"></div></div></div>');
+        layout.querySelector('.col').append(bar, stemBox, answerArea);
+        layout.querySelector('.spr-rail').onclick = () => { this.sprDirOpen = true; this.renderQuestion(); };
+      }
     } else if (m.section === 'rw') {
       layout = this.split(stemBox, [bar, answerArea]);
     } else {
