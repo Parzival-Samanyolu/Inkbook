@@ -1,8 +1,18 @@
 # Inkbook
 
-A Mac app for practicing with **your own PDF practice tests** in a Bluebook-style testing screen, with the Desmos graphing calculator.
+**Turn your own PDF practice tests into a Bluebook-style exam**, with a timer, the Desmos graphing calculator and automatic scoring. For Mac and Windows.
+
+**[Download the latest version](https://github.com/Parzival-Samanyolu/Inkbook/releases/latest)** · [Which file do I need?](#install)
 
 Inkbook is an independent study tool. It is not made by or affiliated with College Board, and it does not include any College Board questions — you bring your own PDFs.
+
+## Try it in two minutes
+
+1. [Install Inkbook](#install) and open it.
+2. Download the [sample practice test](samples/Sample-Practice-Test.pdf). It's a short PDF with original questions and an answer key.
+3. Drag it onto the Inkbook window, check the setup screen and start the test.
+
+After that, use any practice test PDF you have.
 
 ## What it does
 
@@ -15,7 +25,7 @@ Inkbook is an independent study tool. It is not made by or affiliated with Colle
 
 ## Install
 
-Download from the repository's **Releases** page (right side of the GitHub page) — the newest release is at the top.
+Open the [latest release](https://github.com/Parzival-Samanyolu/Inkbook/releases/latest) and pick the file for your computer.
 
 **Mac**
 1. Download the `.dmg`: the one with `arm64` for Apple Silicon (M1/M2/M3/M4), the one without it for Intel Macs.
@@ -26,7 +36,14 @@ Download from the repository's **Releases** page (right side of the GitHub page)
 1. Download `Inkbook-Setup-…-x64.exe` (or `-arm64.exe` for ARM PCs) and run it.
 2. The installer isn't signed, so Windows may show "Windows protected your PC". Select **More info → Run anyway**.
 
-Or run it from source: install Node.js 22, then `npm install` and `npm start`.
+**From source:** install Node.js 22, then run:
+
+```bash
+git clone https://github.com/Parzival-Samanyolu/Inkbook.git
+cd Inkbook
+npm install
+npm start
+```
 
 ## Updates
 
@@ -41,6 +58,6 @@ How new versions are made: every push to `main` runs the **Build apps** workflow
 
 The calculator is the real Desmos graphing calculator loaded from desmos.com, so it needs an internet connection. Inkbook uses Desmos' public demo key, which shows a small "Desmos Trial Key" note. To remove it, request your own key at https://www.desmos.com/my-api and paste it in **Settings**.
 
-## Try it
+## Sample test
 
-`samples/Sample-Practice-Test.pdf` is a short practice test (original questions) with an answer key. Regenerate it with `python3 tools/make_sample.py`.
+`samples/Sample-Practice-Test.pdf` is made by a script. To make it again, run `python3 tools/make_sample.py`.
