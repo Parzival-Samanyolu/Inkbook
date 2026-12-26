@@ -193,6 +193,30 @@ function buildQuestion(flat, pages, s, e, opts = {}) {
     q.type = 'mc';
     for (const c of ch) masks.push(labelMask(flat[c.k], c.m[0].trimEnd().length));
     const lines = ch.map(c => flat[c.k]);
+    // Some choices are pictures with the letter printed at their bottom-left (e.g. four graphs labelled A–D).
+    // Then each choice runs from the end of the previous one down to its own label.
+    const right = n => {
+      const l = lines[n], out = [];
+      for (let j = ch[n].k - 1; j >= from && j !== ch[n - 1]?.k; j--) {
+        const pj = flat[j];
+        if (pj.furniture) continue;
+        if (pj.page !== l.page || pj.col !== l.col || pj.x0 < l.x1 + 10) break;
+        out.push(pj);
+      }
+      return out;
+    };
+    const bare = lines.every((l, n) => l.text.replace(/\s/g, '').length <= ch[n].m[0].replace(/\s/g, '').length);
+    if (bare && [0, 1, 2, 3].every(n => right(n).length >= 3)) {
+      q.type = 'mc';
+      q.choices = lines.map((l, n) => {
+        const above = right(n), pg = pages[l.page - 1];
+        const col = pg.cols[l.col] || { x0: 0, x1: pg.W };
+        return [{ page: l.page, x0: col.x0, x1: col.x1, y0: Math.min(...above.map(o => o.top)) - 3, y1: l.bottom + 3 }];
+      });
+      q.stem = segmentsFor(flat, pages, from, ch[0].k, startLine.top - 3, q.choices[0][0].y0);
+      q.text = flat.slice(from, e).map(l => l.text).join(' ');
+      return q;
+    }
     // boundary above each choice: midway between it and the previous line that starts at/left of the label
     const bounds = lines.map((l, n) => {
       let prev = null;
@@ -301,14 +325,21 @@ async function refineCuts(doc, modules) {
       if (y1 - y0 < 4 || x1 <= x0) continue;
       const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
       const rw = x1 - x0;
-      let best = null, run = 0;
-      for (let y = 0; y < y1 - y0; y++) {
-        let ink = false;
-        for (let x = 0; x < rw; x++) { const i = (y * rw + x) * 4; if (data[i] < 230 || data[i + 1] < 230 || data[i + 2] < 230) { ink = true; break; } }
-        run = ink ? 0 : run + 1;
-        if (run && (!best || run > best.len)) best = { len: run, end: y };
+      // blank bands of pixel rows between the two lines
+      const bands = []; let run = 0;
+      for (let y = 0; y <= y1 - y0; y++) {
+        let ink = y === y1 - y0;
+        for (let x = 0; !ink && x < rw; x++) { const i = (y * rw + x) * 4; if (data[i] < 230 || data[i + 1] < 230 || data[i + 2] < 230) ink = true; }
+        if (!ink) run++;
+        else { if (run) bands.push({ len: run, end: y - 1 }); run = 0; }
       }
-      if (!best || best.len < 2) continue;
+      if (!bands.length) continue;
+      const widest = Math.max(...bands.map(b => b.len));
+      if (widest < 2) continue;
+      // Between two answer choices, a choice can run over several lines (e.g. a second equation drawn as graphics),
+      // so take the last real gap above the next choice's label, not simply the widest one.
+      const real = bands.filter(b => b.len >= Math.max(4, widest * 0.5));
+      const best = cut.n >= 0 ? real.at(-1) : bands.find(b => b.len === widest);
       const y = (y0 + best.end - best.len / 2) / S;
       if (cut.n === -1) {
         for (const segs of [q.segments, q.stem]) if (segs[0]?.page === cut.page && y < segs[0].y0) segs[0].y0 = y;
@@ -328,7 +359,14 @@ async function refineCuts(doc, modules) {
 export async function parsePdf(data, fileIndex = 0) {
   const { doc, pages } = await readLayout(data);
   // Question-bank exports are one column; their header tables must not be mistaken for columns.
-  if (pages.some(p => p.lines.some(l => /^Question ID\b/i.test(l.text)))) pages.forEach(singleColumn);
+  // They have no page footers either, so text near the bottom of a page is part of a question.
+  if (pages.some(p => p.lines.some(l => /^Question ID\b/i.test(l.text)))) pages.forEach(pg => {
+    for (const l of pg.lines) if (l.furniture && !FURNITURE_RE.test(l.text) && !/^Question ID\b/i.test(l.text)) l.furniture = false;
+    const id = pg.lines.find(l => /^Question ID\b/i.test(l.text));
+    pg.contentTop = id ? id.bottom + 3 : pg.H * 0.03;
+    pg.contentBottom = pg.H * 0.97;
+    singleColumn(pg);
+  });
   const flat = pages.flatMap(p => p.lines);
   const totalText = flat.length;
   // where do answer pages start?
@@ -353,7 +391,7 @@ export async function parsePdf(data, fileIndex = 0) {
     m.minutes = minutesFor(m.section, m.questions.length);
     for (const q of m.questions) q.file = fileIndex;
   }
-  return { modules, keyFound: keyGroups.length > 0 || isBank, pageCount: pages.length };
+  return { modules, keyFound: keyGroups.length > 0 || modules.some(m => m.questions.some(q => q.answer)), pageCount: pages.length };
 }
 
 export function applyKey(modules, groups) {
@@ -441,6 +479,13 @@ function parseBank(flat, pages) {
     if (content < 0) content = s + 1;
     if (content >= end) return;
     const q = buildQuestion(flat, pages, content, end, { nextIdx: end });
+    // Everything between the "Question" heading and the first line of text belongs to the question:
+    // equations and graphs here are often drawn as shapes, not text.
+    const head = flat[content - 1];
+    if (head && content - 1 > s) {
+      q.cuts = q.cuts?.filter(c => c.n !== -1);
+      for (const segs of [q.segments, q.stem]) if (segs[0]?.page === head.page) segs[0].y0 = head.bottom + 1;
+    }
     if (hide.length) { q.hide = hide; q.masks.push(...hide); }
     if (ansLine >= 0) {
       let a = /Correct Answer:\s*(.*)$/i.exec(flat[ansLine].text)[1].trim();
@@ -458,7 +503,18 @@ function parseBank(flat, pages) {
     if (!m || m.section !== sec) { m = { section: sec, questions: [] }; modules.push(m); }
     delete q.section; m.questions.push(q);
   }
-  return modules;
+  // A question bank can hold hundreds of questions. Split long runs into Bluebook-sized modules
+  // (22 math / 27 reading and writing), spread evenly so the last module isn't tiny.
+  return modules.flatMap(m => {
+    const size = m.section === 'rw' ? 27 : 22, n = m.questions.length;
+    if (n <= size + 4) return [m];
+    const parts = Math.ceil(n / size), out = [];
+    for (let k = 0; k < parts; k++) {
+      const a = Math.round(k * n / parts), b = Math.round((k + 1) * n / parts);
+      out.push({ section: m.section, questions: m.questions.slice(a, b) });
+    }
+    return out;
+  });
 }
 
 function pageMode(pages) {

@@ -195,7 +195,7 @@ table.results tr.click:hover td { background: #f6f8fe; cursor: pointer; }
 .legend { display: flex; justify-content: center; gap: 22px; font-size: 13px; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 10px 0; margin-bottom: 16px; }
 .legend span { display: flex; align-items: center; gap: 6px; }
 .lg-box { width: 16px; height: 16px; border: 1.5px dashed #555; display: inline-block; }
-.numgrid { display: grid; grid-template-columns: repeat(10, 36px); gap: 14px 12px; justify-content: center; }
+.numgrid { display: grid; grid-template-columns: repeat(10, 36px); gap: 14px 12px; justify-content: center; max-height: calc(100vh - 380px); overflow-y: auto; padding: 18px 4px 4px; }
 .nb { width: 36px; height: 36px; border: 1.5px dashed #555; background: #fff; font-weight: 700; color: var(--blue); position: relative; display: grid; place-items: center; font-size: 15px; }
 .nb.ans { border: 0; background: var(--blue); color: #fff; }
 .nb.cur::before { content: "📍"; position: absolute; top: -17px; font-size: 13px; }
